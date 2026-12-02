@@ -1,12 +1,8 @@
 {
-  "name": "Open Anywhere",
-  "description": "Copy / Select a full path file / directory name, or incomplete path, or pure file name. Open a context menu to let you choose how to open it, or press Ctrl-Shift-O directlly.",
   "uuid": "open@eexpss.gmail.com",
-  "url": "https://github.com/eexpress/gnome-shell-open",
-  "settings-schema": "org.gnome.shell.extensions.open",
-  "gettext-domain": "open",
-  "shell-version": [
-    "40","41","42"
-  ],
-  "version": 3
+  "name": "Open Anywhere",
+  "description": "Click the panel icon to open the path you just selected — best for hand-picking a line from ls, find or locate output in a terminal — or the path you copied to the clipboard. Full paths, partial paths, bare file names and directories are all accepted. The clipboard is read only when you click the icon.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "url": "https://github.com/eexpress/gs-open",
+  "version": 4
 }
