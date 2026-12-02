@@ -28,48 +28,108 @@ export function cleanPath(text) {
 }
 
 /**
+ * `find .` / `find ..` / `grep -r` print paths starting with ./ or ../.
+ * Those only work relative to the directory the command ran in, which the
+ * clipboard does not carry. Stripping the leading units and keeping one
+ * separator gives a pattern locate can anchor on:
+ *   ./config/x      -> /config/x
+ *   ../../bin/y     -> /bin/y
+ * A bare file name keeps no leading / — "/img2vid.bash" would only be usable
+ * as a substring guess, while "img2vid.bash" matches as a basename.
+ * Paths without such a prefix are returned unchanged.
+ * @param {string} path cleaned path
+ * @returns {string} path with the leading ./ and ../ units removed
+ */
+export function stripRelativePrefix(path) {
+    let rest = path;
+    let stripped = false;
+
+    while (rest.startsWith('./') || rest.startsWith('../')) {
+        rest = rest.startsWith('./') ? rest.slice(2) : rest.slice(3);
+        stripped = true;
+    }
+
+    if (!stripped || !rest.length)
+        return path;
+
+    return rest.includes('/') ? `/${rest}` : rest;
+}
+
+/**
+ * Patterns to hand to locate, in order. A path starting with ./ or ../ is
+ * useless to locate (the database only holds real paths), so only the
+ * stripped form is tried; otherwise the path itself comes first and the
+ * stripped form is the fallback.
+ * @param {string} path cleaned path
+ * @returns {string[]} one or two locate patterns
+ */
+export function locatePatterns(path) {
+    const patterns = [];
+    if (!path.startsWith('./') && !path.startsWith('../'))
+        patterns.push(path);
+
+    const stripped = stripRelativePrefix(path);
+    if (stripped !== path)
+        patterns.push(stripped);
+
+    return patterns;
+}
+
+/**
  * Run `locate` and return the first existing hit that is not a btrfs snapshot.
  * Never blocks the shell: the callback runs from the main loop.
  * @param {string} name path or bare file name
  * @param {(found: string|null, error: string|null) => void} callback
  */
 export function resolveByLocate(name, callback) {
-    const args = [
-        'locate', '-l', '50',
-        name.includes('/') ? '--wholename' : '--basename',
-        name,
-    ];
+    const patterns = locatePatterns(name);
+    let index = 0;
 
-    let proc;
-    try {
-        proc = Gio.Subprocess.new(args,
-            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
-    } catch (e) {
-        callback(null, `spawn failed: ${e.message}`);
-        return;
-    }
+    const next = () => {
+        if (index >= patterns.length) {
+            callback(null, 'not found');
+            return;
+        }
+        const pattern = patterns[index++];
+        const args = [
+            'locate', '-l', '50',
+            pattern.includes('/') ? '--wholename' : '--basename',
+            pattern,
+        ];
 
-    proc.communicate_utf8_async(null, null, (self, res) => {
-        let stdout;
+        let proc;
         try {
-            [, stdout] = self.communicate_utf8_finish(res);
+            proc = Gio.Subprocess.new(args,
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
         } catch (e) {
-            callback(null, `locate failed: ${e.message}`);
+            callback(null, `spawn failed: ${e.message}`);
             return;
         }
 
-        for (const line of (stdout ?? '').split('\n')) {
-            const candidate = line.trim();
-            if (!candidate || candidate.includes('/.snapshots/'))
-                continue;
-            if (GLib.file_test(candidate, GLib.FileTest.EXISTS)) {
-                callback(candidate, null);
+        proc.communicate_utf8_async(null, null, (self, res) => {
+            let stdout;
+            try {
+                [, stdout] = self.communicate_utf8_finish(res);
+            } catch (e) {
+                callback(null, `locate failed: ${e.message}`);
                 return;
             }
-        }
 
-        callback(null, 'not found');
-    });
+            for (const line of (stdout ?? '').split('\n')) {
+                const candidate = line.trim();
+                if (!candidate || candidate.includes('/.snapshots/'))
+                    continue;
+                if (GLib.file_test(candidate, GLib.FileTest.EXISTS)) {
+                    callback(candidate, null);
+                    return;
+                }
+            }
+
+            next();
+        });
+    };
+
+    next();
 }
 
 /**

@@ -89,7 +89,10 @@ export default class OpenAnywhereExtension extends Extension {
             return;
         }
 
-        if (GLib.file_test(path, GLib.FileTest.EXISTS)) {
+        // Only absolute paths are trusted here: the shell's own working
+        // directory is not the terminal's, so "./x" or a bare name would be
+        // tested against the wrong tree. Those go straight to locate.
+        if (path.startsWith('/') && GLib.file_test(path, GLib.FileTest.EXISTS)) {
             this._launch(path);
             return;
         }
