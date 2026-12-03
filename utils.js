@@ -117,7 +117,7 @@ export function resolveByLocate(name, callback) {
 
             for (const line of (stdout ?? '').split('\n')) {
                 const candidate = line.trim();
-                if (!candidate || candidate.includes('/.snapshots/'))
+                if (!candidate || /\/(?:\.snapshots|\.?Trash)\b/.test(candidate))
                     continue;
                 if (GLib.file_test(candidate, GLib.FileTest.EXISTS)) {
                     callback(candidate, null);
