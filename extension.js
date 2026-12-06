@@ -112,6 +112,16 @@ export default class OpenAnywhereExtension extends Extension {
      * @param {string} path existing path
      */
     _launch(path) {
+        // A regular file with the execute bit is never handed to a handler:
+        // a located hit could be a freshly downloaded binary, and gio has no
+        // default application for application/x-executable anyway. Directories
+        // answer IS_EXECUTABLE too, hence the IS_REGULAR guard.
+        if (GLib.file_test(path, GLib.FileTest.IS_REGULAR) &&
+            GLib.file_test(path, GLib.FileTest.IS_EXECUTABLE)) {
+            Main.notify('Not opening an executable', path);
+            return;
+        }
+
         const problem = openPath(path);
         if (!problem)
             return;

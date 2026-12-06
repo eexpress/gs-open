@@ -76,7 +76,11 @@ export function locatePatterns(path) {
 }
 
 /**
- * Run `locate` and return the first existing hit that is not a btrfs snapshot.
+ * Run `locate` and return the best hit that is not a btrfs snapshot.
+ * Directories win over files, then the shorter path wins — a bare name like
+ * `link-config` often matches both a script in ~/bin and a project directory.
+ * Executables are dropped: there is no default handler for
+ * `application/x-executable`, so they cannot be opened anyway.
  * Never blocks the shell: the callback runs from the main loop.
  * @param {string} name path or bare file name
  * @param {(found: string|null, error: string|null) => void} callback
@@ -115,14 +119,29 @@ export function resolveByLocate(name, callback) {
                 return;
             }
 
+            const candidates = [];
             for (const line of (stdout ?? '').split('\n')) {
                 const candidate = line.trim();
                 if (!candidate || /\/(?:\.snapshots|\.?Trash)\b/.test(candidate))
                     continue;
-                if (GLib.file_test(candidate, GLib.FileTest.EXISTS)) {
-                    callback(candidate, null);
-                    return;
-                }
+                if (!GLib.file_test(candidate, GLib.FileTest.EXISTS))
+                    continue;
+                // Directories also answer IS_EXECUTABLE, so the directory
+                // test has to come first.
+                if (GLib.file_test(candidate, GLib.FileTest.IS_EXECUTABLE) &&
+                    !GLib.file_test(candidate, GLib.FileTest.IS_DIR))
+                    continue;
+                candidates.push(candidate);
+            }
+
+            if (candidates.length) {
+                candidates.sort((a, b) => {
+                    const da = GLib.file_test(a, GLib.FileTest.IS_DIR) ? 1 : 0;
+                    const db = GLib.file_test(b, GLib.FileTest.IS_DIR) ? 1 : 0;
+                    return db - da || a.length - b.length;
+                });
+                callback(candidates[0], null);
+                return;
             }
 
             next();

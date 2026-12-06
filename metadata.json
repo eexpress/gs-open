@@ -1,8 +1,16 @@
 {
   "uuid": "open@eexpss.gmail.com",
   "name": "Open Anywhere",
-  "description": "Click the panel icon to open the path you just selected — best for hand-picking a line from ls, find or locate output in a terminal — or the path you copied to the clipboard. Full paths, partial paths, bare file names and directories are all accepted. The clipboard is read only when you click the icon.",
-  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "description": "Click the panel icon to open the path you just selected — best for hand-picking a line from ls, find or locate output in a terminal — or the path you copied to the clipboard. Full paths, partial paths, bare file names and directories are all accepted; when a bare name matches several hits, directories win over files and the shorter path wins, and executable files are never launched. The clipboard is read only when you click the icon.",
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51"
+  ],
   "url": "https://github.com/eexpress/gs-open",
-  "version": 4
+  "version": 5
 }
